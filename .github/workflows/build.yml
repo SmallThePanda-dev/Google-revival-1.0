@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Descomprimir proyecto
-        run: unzip -o "google+.zip.zip"
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+          unzip -o "$ZIP_FILE"
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
