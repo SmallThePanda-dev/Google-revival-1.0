@@ -1,0 +1,6 @@
+{
+  "name": "Google+",
+  "description": "A faithful 2011 Google+ revival featuring Stream, Circles, Huddle messaging, Photos, Profiles, and Notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

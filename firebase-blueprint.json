@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's Google+ profile card and onboarding flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User's display name." },
+        "tagline": { "type": "string", "description": "Short Google+ tagline or bio." },
+        "location": { "type": "string", "description": "Optional city or place." },
+        "occupation": { "type": "string", "description": "Optional occupation." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "avatarBase64": { "type": "string", "description": "Optional custom avatar thumbnail as base64 JPEG." },
+        "circlesSeeded": { "type": "boolean", "description": "Whether default empty Circles have been created." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "tagline", "circlesSeeded", "createdAt", "updatedAt"]
+    },
+    "CircleGroup": {
+      "title": "CircleGroup",
+      "description": "A user-defined Google+ Circle for organizing contacts and targeting posts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "name": { "type": "string", "description": "Circle name (e.g. Friends, Family)." },
+        "colorHex": { "type": "string", "description": "Hex color for the Circle ring." },
+        "memberNames": { "type": "array", "description": "Bounded list (<= 50) of contact names in the Circle." },
+        "description": { "type": "string", "description": "Optional short description." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "colorHex", "memberNames", "createdAt", "updatedAt"]
+    },
+    "StreamPost": {
+      "title": "StreamPost",
+      "description": "A post shared to the Google+ Stream with optional location check-in and photos.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the author." },
+        "authorName": { "type": "string", "description": "Author display name." },
+        "authorPhotoUrl": { "type": "string", "description": "Optional author photo URL." },
+        "content": { "type": "string", "description": "Post text body." },
+        "locationName": { "type": "string", "description": "Optional check-in location label." },
+        "circleIds": { "type": "array", "description": "Bounded list (<= 20) of targeted circle IDs." },
+        "circleNames": { "type": "array", "description": "Bounded list (<= 20) of targeted circle display names." },
+        "photoDataList": { "type": "array", "description": "Bounded list (<= 3) of base64 JPEG photo thumbnails." },
+        "plusOneCount": { "type": "integer", "description": "Total +1 count on the post." },
+        "plusOnedByMe": { "type": "boolean", "description": "Whether the owner has toggled +1." },
+        "commentCount": { "type": "integer", "description": "Cached comment count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "content", "circleIds", "circleNames", "photoDataList", "plusOneCount", "plusOnedByMe", "commentCount", "createdAt", "updatedAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "A comment attached to a Stream post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the author." },
+        "postId": { "type": "string", "description": "Parent StreamPost ID." },
+        "authorName": { "type": "string", "description": "Comment author display name." },
+        "text": { "type": "string", "description": "Comment text body." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "postId", "authorName", "text", "createdAt"]
+    },
+    "HuddleThread": {
+      "title": "HuddleThread",
+      "description": "A classic Google+ Huddle group messaging thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Huddle group name (e.g. The Crew)." },
+        "memberNames": { "type": "array", "description": "Bounded list (<= 30) of participant names." },
+        "lastMessageText": { "type": "string", "description": "Preview of the latest message." },
+        "lastMessageSender": { "type": "string", "description": "Sender of the latest message." },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Timestamp of the latest message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "memberNames", "lastMessageText", "lastMessageSender", "createdAt", "updatedAt"]
+    },
+    "HuddleMessage": {
+      "title": "HuddleMessage",
+      "description": "An individual message inside a Huddle thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "huddleId": { "type": "string", "description": "Parent HuddleThread ID." },
+        "senderName": { "type": "string", "description": "Display name of the sender." },
+        "text": { "type": "string", "description": "Message text body." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "huddleId", "senderName", "text", "createdAt"]
+    },
+    "PhotoItem": {
+      "title": "PhotoItem",
+      "description": "A user photo stored in the Google+ Photos gallery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "caption": { "type": "string", "description": "Optional photo caption." },
+        "imageBase64": { "type": "string", "description": "Compressed base64 JPEG image data." },
+        "albumName": { "type": "string", "description": "Album title." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "caption", "imageBase64", "albumName", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "An activity entry in the Google+ Notifications drawer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Notification title." },
+        "body": { "type": "string", "description": "Optional notification details." },
+        "category": { "type": "string", "enum": ["STREAM", "CIRCLE", "HUDDLE", "PHOTO", "SYSTEM"], "description": "Activity category." },
+        "read": { "type": "boolean", "description": "Whether the notification has been read." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "body", "category", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document isolated by Firebase Auth UID."
+    },
+    "/users/{userId}/circles/{circleId}": {
+      "schema": { "$ref": "#/entities/CircleGroup" },
+      "description": "User's Circles collection."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/StreamPost" },
+      "description": "User's Stream posts collection."
+    },
+    "/users/{userId}/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments on a Stream post."
+    },
+    "/users/{userId}/huddles/{huddleId}": {
+      "schema": { "$ref": "#/entities/HuddleThread" },
+      "description": "User's Huddle group chat threads."
+    },
+    "/users/{userId}/huddles/{huddleId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/HuddleMessage" },
+      "description": "Messages inside a Huddle thread."
+    },
+    "/users/{userId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/PhotoItem" },
+      "description": "User's uploaded photo gallery."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User's Google+ notifications."
+    }
+  }
+}

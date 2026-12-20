@@ -1,0 +1,281 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.tagline is string && data.tagline.size() <= 160 &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+        (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 120)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('avatarBase64' in data) || (data.avatarBase64 is string && data.avatarBase64.size() <= 260000)) &&
+        data.circlesSeeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCircleGroup(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 10 &&
+        data.memberNames is list && data.memberNames.size() <= 50 &&
+        (data.memberNames.size() == 0 || data.memberNames[0] is string) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 160)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStreamPost(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+        data.content is string && data.content.size() <= 2000 &&
+        (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 140)) &&
+        data.circleIds is list && data.circleIds.size() <= 20 &&
+        (data.circleIds.size() == 0 || data.circleIds[0] is string) &&
+        data.circleNames is list && data.circleNames.size() <= 20 &&
+        (data.circleNames.size() == 0 || data.circleNames[0] is string) &&
+        data.photoDataList is list && data.photoDataList.size() <= 3 &&
+        (data.photoDataList.size() == 0 || (data.photoDataList[0] is string && data.photoDataList[0].size() <= 240000)) &&
+        data.plusOneCount is int && data.plusOneCount >= 0 &&
+        data.plusOnedByMe is bool &&
+        data.commentCount is int && data.commentCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPostComment(data, userId, postId) {
+      return data.userId is string && data.userId == userId &&
+        data.postId is string && data.postId == postId &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidHuddleThread(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.memberNames is list && data.memberNames.size() <= 30 &&
+        (data.memberNames.size() == 0 || data.memberNames[0] is string) &&
+        data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+        data.lastMessageSender is string && data.lastMessageSender.size() <= 80 &&
+        (!('lastMessageAt' in data) || (data.lastMessageAt is timestamp && data.lastMessageAt <= request.time)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHuddleMessage(data, userId, huddleId) {
+      return data.userId is string && data.userId == userId &&
+        data.huddleId is string && data.huddleId == huddleId &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPhotoItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.caption is string && data.caption.size() <= 240 &&
+        data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 280000 &&
+        data.albumName is string && data.albumName.size() >= 1 && data.albumName.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() <= 240 &&
+        data.category in ['STREAM', 'CIRCLE', 'HUDDLE', 'PHOTO', 'SYSTEM'] &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'tagline', 'circlesSeeded', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'tagline', 'location', 'occupation', 'photoUrl', 'avatarBase64', 'circlesSeeded', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'tagline', 'location', 'occupation', 'photoUrl', 'avatarBase64', 'circlesSeeded', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /circles/{circleId} {
+        allow get: if isOwner(userId) && isValidId(circleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(circleId) &&
+          incoming().keys().hasAll(['userId', 'name', 'colorHex', 'memberNames', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'memberNames', 'description', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidCircleGroup(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(circleId) &&
+          isValidCircleGroup(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'memberNames', 'description', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(circleId);
+      }
+
+      match /posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(postId) &&
+          incoming().keys().hasAll(['userId', 'authorName', 'content', 'circleIds', 'circleNames', 'photoDataList', 'plusOneCount', 'plusOnedByMe', 'commentCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'authorName', 'authorPhotoUrl', 'content', 'locationName', 'circleIds', 'circleNames', 'photoDataList', 'plusOneCount', 'plusOnedByMe', 'commentCount', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidStreamPost(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(postId) &&
+          isValidStreamPost(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['plusOneCount', 'plusOnedByMe', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'locationName', 'circleIds', 'circleNames', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(postId);
+
+        match /comments/{commentId} {
+          allow get: if isOwner(userId) && isValidId(postId) && isValidId(commentId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(postId) && isValidId(commentId) &&
+            incoming().keys().hasAll(['userId', 'postId', 'authorName', 'text', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'postId', 'authorName', 'text', 'createdAt']) &&
+            incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+            isValidPostComment(incoming(), userId, postId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(postId) && isValidId(commentId);
+        }
+      }
+
+      match /huddles/{huddleId} {
+        allow get: if isOwner(userId) && isValidId(huddleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(huddleId) &&
+          incoming().keys().hasAll(['userId', 'title', 'memberNames', 'lastMessageText', 'lastMessageSender', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'memberNames', 'lastMessageText', 'lastMessageSender', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidHuddleThread(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(huddleId) &&
+          isValidHuddleThread(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageSender', 'lastMessageAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'memberNames', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(huddleId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(huddleId) && isValidId(messageId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(huddleId) && isValidId(messageId) &&
+            incoming().keys().hasAll(['userId', 'huddleId', 'senderName', 'text', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'huddleId', 'senderName', 'text', 'createdAt']) &&
+            incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+            isValidHuddleMessage(incoming(), userId, huddleId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(huddleId) && isValidId(messageId);
+        }
+      }
+
+      match /photos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(photoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(photoId) &&
+          incoming().keys().hasAll(['userId', 'caption', 'imageBase64', 'albumName', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'caption', 'imageBase64', 'albumName', 'createdAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidPhotoItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(photoId) &&
+          isValidPhotoItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'albumName']);
+
+        allow delete: if isOwner(userId) && isValidId(photoId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(notificationId) &&
+          incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'read', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'read', 'createdAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidAppNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(notificationId) &&
+          isValidAppNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}
