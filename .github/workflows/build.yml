@@ -20,16 +20,16 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Generar Gradle Wrapper
+      - name: Generar Gradle Wrapper y Compilar APK
         run: |
+          BUILD_DIR=$(dirname $(find . -name "settings.gradle*" | head -n 1))
+          cd "$BUILD_DIR"
           gradle wrapper
           chmod +x gradlew
-      - name: Compilar APK Debug
-        run: ./gradlew assembleDebug
+          ./gradlew assembleDebug
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Versión v1.0.${{ github.run_number }}
-          files: app/build/outputs/apk/debug/*.apk
-
+          files: "**/app/build/outputs/apk/debug/*.apk"
